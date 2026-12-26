@@ -58,6 +58,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -140,6 +141,7 @@ fun Xbox360ControllerDeck(
     var showWallpaperDialog by remember { mutableStateOf(false) }
     val skinSettings = state.settings.wallpaperSkin
     val bt = state.bluetoothStatus
+    val currentBtEnabled by rememberUpdatedState(bt.capabilities.bluetoothEnabled)
     val isPairingActive = bt.isPairingDiscoverable || state.activeLinkBadge == ActiveLinkBadge.BLUETOOTH_ADVERTISING
 
     val discoverableLauncher = rememberLauncherForActivityResult(
@@ -160,14 +162,15 @@ fun Xbox360ControllerDeck(
                 PairingPulseState.DEFAULT_PAIRING_DURATION_SECONDS
             )
         }
-        discoverableLauncher.launch(discIntent)
+        runCatching { discoverableLauncher.launch(discIntent) }
+            .onFailure { onDiscoverableResult(0) }
     }
 
     val btEnableLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
-    ) {
+    ) { result ->
         onRefreshHardware()
-        if (state.bluetoothStatus.capabilities.bluetoothEnabled || it.resultCode == android.app.Activity.RESULT_OK) {
+        if (currentBtEnabled || result.resultCode == android.app.Activity.RESULT_OK) {
             launchPairingFlow()
         }
     }
@@ -178,8 +181,8 @@ fun Xbox360ControllerDeck(
         onRefreshHardware()
         val allGranted = grants.values.all { it }
         if (allGranted) {
-            if (!state.bluetoothStatus.capabilities.bluetoothEnabled) {
-                btEnableLauncher.launch(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE))
+            if (!currentBtEnabled) {
+                runCatching { btEnableLauncher.launch(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE)) }
             } else {
                 launchPairingFlow()
             }
@@ -190,10 +193,10 @@ fun Xbox360ControllerDeck(
         when {
             isPairingActive -> onCancelPairing()
             !bt.hasPermissions && requiredBtPermissions.isNotEmpty() -> {
-                btPermLauncher.launch(requiredBtPermissions)
+                runCatching { btPermLauncher.launch(requiredBtPermissions) }
             }
             !bt.capabilities.bluetoothEnabled -> {
-                btEnableLauncher.launch(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE))
+                runCatching { btEnableLauncher.launch(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE)) }
             }
             else -> launchPairingFlow()
         }
