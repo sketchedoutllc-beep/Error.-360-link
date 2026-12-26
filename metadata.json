@@ -1,0 +1,6 @@
+{
+  "name": "360 Link",
+  "description": "Offline-first Xbox 360 S controller with Bluetooth 5.0 HID/BLE, USB OTG, Google cloud profile sync, community presets, and Wi-Fi/cloud relay.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

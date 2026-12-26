@@ -1,0 +1,274 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Pillar 0: Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Global hardened helpers
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidRoomCode(code) {
+      return code is string && code.size() == 6 && code.matches('^[A-Z0-9]{6}$');
+    }
+
+    function isValidProfileTuningFields(data) {
+      return data.name is string && data.name.size() >= 1 && data.name.size() <= 60 &&
+             data.gameGenre is string && data.gameGenre.size() >= 1 && data.gameGenre.size() <= 40 &&
+             data.deadzone is number && data.deadzone >= 0.0 && data.deadzone <= 0.30 &&
+             data.triggerHairline is number && data.triggerHairline >= 0.0 && data.triggerHairline <= 0.85 &&
+             data.curve is string && data.curve in ['LINEAR', 'PRECISION', 'AGGRESSIVE'] &&
+             data.hapticStrength is string && data.hapticStrength in ['OFF', 'CRISP', 'HEAVY'] &&
+             data.turboButtons is list && data.turboButtons.size() <= 15 &&
+             (data.turboButtons.size() == 0 || (data.turboButtons[0] is string && data.turboButtons[0].size() <= 20)) &&
+             data.turboRateHz is int && data.turboRateHz >= 4 && data.turboRateHz <= 24 &&
+             data.buttonRemap is map && data.buttonRemap.size() <= 15 &&
+             data.customKeyRemap is map && data.customKeyRemap.size() <= 15;
+    }
+
+    function isValidCloudControllerProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.clientUpdatedAtMs is int && data.clientUpdatedAtMs >= 0 &&
+             isValidProfileTuningFields(data);
+    }
+
+    function isValidUserSyncState(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.activeProfileId is string && data.activeProfileId.size() >= 1 && data.activeProfileId.size() <= 128 &&
+             data.playerSlot is int && data.playerSlot >= 1 && data.playerSlot <= 4 &&
+             data.deviceName is string && data.deviceName.size() >= 1 && data.deviceName.size() <= 60 &&
+             data.clientUpdatedAtMs is int && data.clientUpdatedAtMs >= 0 &&
+             data.deletedPresetTombstones is map && data.deletedPresetTombstones.size() <= 40;
+    }
+
+    function isValidCommunityPreset(data) {
+      return data.authorUid is string && data.authorUid.size() >= 1 && data.authorUid.size() <= 128 &&
+             data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 50 &&
+             data.description is string && data.description.size() <= 200 &&
+             data.downloads is int && data.downloads >= 0 &&
+             data.isPublic is bool &&
+             isValidProfileTuningFields(data);
+    }
+
+    function isValidRelayRoom(data) {
+      return data.hostUid is string && data.hostUid.size() >= 1 && data.hostUid.size() <= 128 &&
+             data.hostName is string && data.hostName.size() >= 1 && data.hostName.size() <= 50 &&
+             (!('guestUid' in data) || (data.guestUid is string && data.guestUid.size() >= 1 && data.guestUid.size() <= 128)) &&
+             data.status is string && data.status in ['waiting', 'active', 'closed'] &&
+             data.playerSlot is int && data.playerSlot >= 1 && data.playerSlot <= 4 &&
+             data.buttonMask is int && data.buttonMask >= 0 && data.buttonMask <= 65535 &&
+             data.lx is number && data.lx >= -1.0 && data.lx <= 1.0 &&
+             data.ly is number && data.ly >= -1.0 && data.ly <= 1.0 &&
+             data.rx is number && data.rx >= -1.0 && data.rx <= 1.0 &&
+             data.ry is number && data.ry >= -1.0 && data.ry <= 1.0 &&
+             data.lt is number && data.lt >= 0.0 && data.lt <= 1.0 &&
+             data.rt is number && data.rt >= 0.0 && data.rt <= 1.0 &&
+             data.seq is int && data.seq >= 0;
+    }
+
+    // 1. Private User-Scoped Controller Profiles
+    match /users/{userId}/profiles/{profileId} {
+      allow get: if isSignedIn() && request.auth.uid == userId && isValidId(profileId);
+      allow list: if isSignedIn() && request.auth.uid == userId;
+
+      allow create: if isSignedIn() &&
+                       isValidId(profileId) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'userId', 'name', 'gameGenre', 'deadzone', 'triggerHairline',
+                         'curve', 'hapticStrength', 'turboButtons', 'turboRateHz',
+                         'buttonRemap', 'customKeyRemap', 'clientUpdatedAtMs', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'name', 'gameGenre', 'deadzone', 'triggerHairline',
+                         'curve', 'hapticStrength', 'turboButtons', 'turboRateHz',
+                         'buttonRemap', 'customKeyRemap', 'clientUpdatedAtMs', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidCloudControllerProfile(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(profileId) &&
+                       isValidCloudControllerProfile(incoming()) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'name', 'gameGenre', 'deadzone', 'triggerHairline',
+                         'curve', 'hapticStrength', 'turboButtons', 'turboRateHz',
+                         'buttonRemap', 'customKeyRemap', 'clientUpdatedAtMs', 'updatedAt'
+                       ]);
+
+      allow delete: if isSignedIn() && request.auth.uid == userId && isValidId(profileId);
+    }
+
+    // 1b. Private User-Scoped Cross-Device Sync State
+    match /users/{userId}/sync_state/{stateId} {
+      allow get: if isSignedIn() && request.auth.uid == userId && isValidId(stateId);
+      allow list: if isSignedIn() && request.auth.uid == userId;
+
+      allow create: if isSignedIn() &&
+                       isValidId(stateId) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'userId', 'activeProfileId', 'playerSlot', 'deviceName',
+                         'clientUpdatedAtMs', 'deletedPresetTombstones', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'activeProfileId', 'playerSlot', 'deviceName',
+                         'clientUpdatedAtMs', 'deletedPresetTombstones', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidUserSyncState(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(stateId) &&
+                       isValidUserSyncState(incoming()) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'activeProfileId', 'playerSlot', 'deviceName',
+                         'clientUpdatedAtMs', 'deletedPresetTombstones', 'updatedAt'
+                       ]);
+
+      allow delete: if isSignedIn() && request.auth.uid == userId && isValidId(stateId);
+    }
+
+    // 2. Public Community Preset Hub
+    match /community_presets/{presetId} {
+      allow get: if isSignedIn() && isValidId(presetId) &&
+                    (existing().isPublic == true || existing().authorUid == request.auth.uid);
+      allow list: if isSignedIn() && existing().isPublic == true;
+
+      allow create: if isSignedIn() &&
+                       isValidId(presetId) &&
+                       incoming().authorUid == request.auth.uid &&
+                       incoming().isPublic == true &&
+                       incoming().downloads == 0 &&
+                       incoming().keys().hasAll([
+                         'authorUid', 'authorName', 'name', 'gameGenre', 'description',
+                         'deadzone', 'triggerHairline', 'curve', 'hapticStrength',
+                         'turboButtons', 'turboRateHz', 'buttonRemap', 'customKeyRemap',
+                         'downloads', 'isPublic', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'authorUid', 'authorName', 'name', 'gameGenre', 'description',
+                         'deadzone', 'triggerHairline', 'curve', 'hapticStrength',
+                         'turboButtons', 'turboRateHz', 'buttonRemap', 'customKeyRemap',
+                         'downloads', 'isPublic', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidCommunityPreset(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(presetId) &&
+                       isValidCommunityPreset(incoming()) &&
+                       incoming().authorUid == existing().authorUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time && (
+                         // Action 1: Publisher edits own preset details
+                         (request.auth.uid == existing().authorUid &&
+                          incoming().downloads == existing().downloads &&
+                          incoming().diff(existing()).affectedKeys().hasOnly([
+                            'authorName', 'name', 'gameGenre', 'description',
+                            'deadzone', 'triggerHairline', 'curve', 'hapticStrength',
+                            'turboButtons', 'turboRateHz', 'buttonRemap', 'customKeyRemap',
+                            'isPublic', 'updatedAt'
+                          ])) ||
+                         // Action 2: Community user imports/downloads a public preset (counter +1)
+                         (existing().isPublic == true &&
+                          incoming().isPublic == true &&
+                          incoming().downloads == existing().downloads + 1 &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['downloads', 'updatedAt']))
+                       );
+
+      allow delete: if isSignedIn() && isValidId(presetId) && existing().authorUid == request.auth.uid;
+    }
+
+    // 3. Remote Controller Cloud Relay Rooms
+    match /relay_rooms/{roomCode} {
+      allow get: if isSignedIn() &&
+                    isValidRoomCode(roomCode) &&
+                    (existing().hostUid == request.auth.uid ||
+                     (('guestUid' in existing()) && existing().guestUid == request.auth.uid) ||
+                     (existing().status == 'waiting' && !('guestUid' in existing())));
+
+      allow list: if isSignedIn() && existing().hostUid == request.auth.uid;
+
+      allow create: if isSignedIn() &&
+                       isValidRoomCode(roomCode) &&
+                       incoming().hostUid == request.auth.uid &&
+                       incoming().status == 'waiting' &&
+                       !('guestUid' in incoming()) &&
+                       incoming().keys().hasAll([
+                         'hostUid', 'hostName', 'status', 'playerSlot',
+                         'buttonMask', 'lx', 'ly', 'rx', 'ry', 'lt', 'rt', 'seq',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'hostUid', 'hostName', 'status', 'playerSlot',
+                         'buttonMask', 'lx', 'ly', 'rx', 'ry', 'lt', 'rt', 'seq',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidRelayRoom(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidRoomCode(roomCode) &&
+                       isValidRelayRoom(incoming()) &&
+                       existing().status != 'closed' &&
+                       incoming().hostUid == existing().hostUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time && (
+                         // Action 1: Guest pairs with waiting room
+                         (existing().status == 'waiting' &&
+                          !('guestUid' in existing()) &&
+                          request.auth.uid != existing().hostUid &&
+                          incoming().guestUid == request.auth.uid &&
+                          incoming().status == 'active' &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['guestUid', 'status', 'updatedAt'])) ||
+                         // Action 2: Host streams live controller frame or closes room
+                         (request.auth.uid == existing().hostUid &&
+                          incoming().status in ['waiting', 'active', 'closed'] &&
+                          (!('guestUid' in existing()) || incoming().guestUid == existing().guestUid) &&
+                          incoming().diff(existing()).affectedKeys().hasOnly([
+                            'playerSlot', 'buttonMask', 'lx', 'ly', 'rx', 'ry', 'lt', 'rt', 'seq', 'status', 'updatedAt'
+                          ])) ||
+                         // Action 3: Guest leaves active session
+                         (('guestUid' in existing()) &&
+                          request.auth.uid == existing().guestUid &&
+                          incoming().guestUid == existing().guestUid &&
+                          incoming().status == 'closed' &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+                       );
+
+      allow delete: if isSignedIn() && isValidRoomCode(roomCode) && existing().hostUid == request.auth.uid;
+    }
+  }
+}

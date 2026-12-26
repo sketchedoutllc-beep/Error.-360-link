@@ -1,0 +1,346 @@
+{
+  "entities": {
+    "CloudControllerProfile": {
+      "title": "CloudControllerProfile",
+      "description": "Private user-synced Xbox 360 S controller tuning, button remap, and custom Android key remap preset.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the preset owner."
+        },
+        "name": {
+          "type": "string",
+          "description": "Display name of the controller preset (1-60 chars)."
+        },
+        "gameGenre": {
+          "type": "string",
+          "description": "Game genre category label (1-40 chars)."
+        },
+        "deadzone": {
+          "type": "number",
+          "description": "Thumbstick radial deadzone (0.0 to 0.30)."
+        },
+        "triggerHairline": {
+          "type": "number",
+          "description": "Analog trigger snap threshold (0.0 to 0.85)."
+        },
+        "curve": {
+          "type": "string",
+          "enum": ["LINEAR", "PRECISION", "AGGRESSIVE"],
+          "description": "Response curve enum name."
+        },
+        "hapticStrength": {
+          "type": "string",
+          "enum": ["OFF", "CRISP", "HEAVY"],
+          "description": "Device haptic feedback strength."
+        },
+        "turboButtons": {
+          "type": "array",
+          "description": "Bounded list of up to 15 XboxButton enum names with turbo enabled."
+        },
+        "turboRateHz": {
+          "type": "integer",
+          "description": "Turbo rapid-fire rate in Hz (4 to 24)."
+        },
+        "buttonRemap": {
+          "type": "object",
+          "description": "Map of source XboxButton name to target XboxButton name."
+        },
+        "customKeyRemap": {
+          "type": "object",
+          "description": "Map of source XboxButton name to Android KeyEvent code."
+        },
+        "clientUpdatedAtMs": {
+          "type": "integer",
+          "description": "Client edit timestamp in epoch milliseconds for Last-Write-Wins conflict resolution."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server-generated creation timestamp via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server-generated last update timestamp via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "name",
+        "gameGenre",
+        "deadzone",
+        "triggerHairline",
+        "curve",
+        "hapticStrength",
+        "turboButtons",
+        "turboRateHz",
+        "buttonRemap",
+        "customKeyRemap",
+        "clientUpdatedAtMs",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CloudUserSyncState": {
+      "title": "CloudUserSyncState",
+      "description": "User-scoped cross-device active profile selection, player ring slot, and deletion tombstones.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the user."
+        },
+        "activeProfileId": {
+          "type": "string",
+          "description": "Currently selected controller profile ID synced across devices."
+        },
+        "playerSlot": {
+          "type": "integer",
+          "description": "Active Xbox 360 ring quadrant slot (1-4)."
+        },
+        "deviceName": {
+          "type": "string",
+          "description": "Last syncing device model label (1-60 chars)."
+        },
+        "clientUpdatedAtMs": {
+          "type": "integer",
+          "description": "Epoch milliseconds of latest active config or tombstone update."
+        },
+        "deletedPresetTombstones": {
+          "type": "object",
+          "description": "Bounded map (max 40 entries) of deleted presetId to deletion epoch milliseconds."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "activeProfileId",
+        "playerSlot",
+        "deviceName",
+        "clientUpdatedAtMs",
+        "deletedPresetTombstones",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CommunityPreset": {
+      "title": "CommunityPreset",
+      "description": "Publicly shared Xbox 360 S controller preset in the Community Preset Hub.",
+      "type": "object",
+      "properties": {
+        "authorUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the preset publisher."
+        },
+        "authorName": {
+          "type": "string",
+          "description": "Public display handle of the publisher (1-50 chars)."
+        },
+        "name": {
+          "type": "string",
+          "description": "Preset title (1-60 chars)."
+        },
+        "gameGenre": {
+          "type": "string",
+          "description": "Game genre tag (1-40 chars)."
+        },
+        "description": {
+          "type": "string",
+          "description": "Optional tuning notes (0-200 chars)."
+        },
+        "deadzone": {
+          "type": "number",
+          "description": "Thumbstick radial deadzone (0.0 to 0.30)."
+        },
+        "triggerHairline": {
+          "type": "number",
+          "description": "Analog trigger snap threshold (0.0 to 0.85)."
+        },
+        "curve": {
+          "type": "string",
+          "enum": ["LINEAR", "PRECISION", "AGGRESSIVE"]
+        },
+        "hapticStrength": {
+          "type": "string",
+          "enum": ["OFF", "CRISP", "HEAVY"]
+        },
+        "turboButtons": {
+          "type": "array",
+          "description": "Bounded list of up to 15 XboxButton names."
+        },
+        "turboRateHz": {
+          "type": "integer",
+          "description": "Turbo rapid-fire rate in Hz (4 to 24)."
+        },
+        "buttonRemap": {
+          "type": "object",
+          "description": "Map of source XboxButton name to target XboxButton name."
+        },
+        "customKeyRemap": {
+          "type": "object",
+          "description": "Map of source XboxButton name to Android KeyEvent code."
+        },
+        "downloads": {
+          "type": "integer",
+          "description": "Community import counter incremented atomically."
+        },
+        "isPublic": {
+          "type": "boolean",
+          "description": "Whether the preset is listed in the community hub."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "authorUid",
+        "authorName",
+        "name",
+        "gameGenre",
+        "description",
+        "deadzone",
+        "triggerHairline",
+        "curve",
+        "hapticStrength",
+        "turboButtons",
+        "turboRateHz",
+        "buttonRemap",
+        "customKeyRemap",
+        "downloads",
+        "isPublic",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RelayRoomState": {
+      "title": "RelayRoomState",
+      "description": "Real-time cloud controller relay session paired by a 6-character alphanumeric room code.",
+      "type": "object",
+      "properties": {
+        "hostUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the controller transmitter host."
+        },
+        "hostName": {
+          "type": "string",
+          "description": "Display label for the host device."
+        },
+        "guestUid": {
+          "type": "string",
+          "description": "Optional Firebase Auth UID of the linked receiver peer."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["waiting", "active", "closed"],
+          "description": "Session lifecycle status."
+        },
+        "playerSlot": {
+          "type": "integer",
+          "description": "Xbox 360 ring slot (1-4)."
+        },
+        "buttonMask": {
+          "type": "integer",
+          "description": "16-bit XboxButton bitmask."
+        },
+        "lx": {
+          "type": "number",
+          "description": "Left stick X axis (-1.0 to 1.0)."
+        },
+        "ly": {
+          "type": "number",
+          "description": "Left stick Y axis (-1.0 to 1.0)."
+        },
+        "rx": {
+          "type": "number",
+          "description": "Right stick X axis (-1.0 to 1.0)."
+        },
+        "ry": {
+          "type": "number",
+          "description": "Right stick Y axis (-1.0 to 1.0)."
+        },
+        "lt": {
+          "type": "number",
+          "description": "Left trigger (0.0 to 1.0)."
+        },
+        "rt": {
+          "type": "number",
+          "description": "Right trigger (0.0 to 1.0)."
+        },
+        "seq": {
+          "type": "integer",
+          "description": "Monotonic input frame sequence number."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "hostUid",
+        "hostName",
+        "status",
+        "playerSlot",
+        "buttonMask",
+        "lx",
+        "ly",
+        "rx",
+        "ry",
+        "lt",
+        "rt",
+        "seq",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/profiles/{profileId}": {
+      "schema": {
+        "$ref": "#/entities/CloudControllerProfile"
+      },
+      "description": "Private user-scoped controller profiles & custom key remaps synced across devices."
+    },
+    "/users/{userId}/sync_state/{stateId}": {
+      "schema": {
+        "$ref": "#/entities/CloudUserSyncState"
+      },
+      "description": "Private user-scoped cross-device active profile selection and deletion tombstone state."
+    },
+    "/community_presets/{presetId}": {
+      "schema": {
+        "$ref": "#/entities/CommunityPreset"
+      },
+      "description": "Publicly shared community controller presets."
+    },
+    "/relay_rooms/{roomCode}": {
+      "schema": {
+        "$ref": "#/entities/RelayRoomState"
+      },
+      "description": "Low-latency cloud controller relay sessions paired via 6-char room code."
+    }
+  }
+}
